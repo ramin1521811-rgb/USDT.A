@@ -352,34 +352,79 @@ document.getElementById("add-usdta").addEventListener("click", async () => {
     const contract = "0x9B85a2f589812E2eDc4d7f8662d6D06bB9D49FDf";
     const tokenImage = "https://raw.githubusercontent.com/ramin1521811-rgb/USDT.A/main/erc200x9B85a2f589812E2eDc4d7f8662d6D06bB9D49FDf.png";
 
+    // Open the website inside MetaMask on mobile
     if (!window.ethereum) {
-        alert("Please open this website in a browser with MetaMask installed.");
+        const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+
+        if (isMobile) {
+            window.location.href =
+                "https://link.metamask.io/dapp/ramin1521811-rgb.github.io/USDT.A/";
+        } else {
+            alert("MetaMask was not detected. Please install the extension or open this website in MetaMask.");
+        }
         return;
     }
 
-    try {
-        await window.ethereum.request({
-            method: "wallet_switchEthereumChain",
-            params: [{ chainId: "0x38" }]
-        });
+    const provider = window.ethereum;
 
-        const added = await window.ethereum.request({
+    try {
+        // Switch to BNB Smart Chain
+        try {
+            await provider.request({
+                method: "wallet_switchEthereumChain",
+                params: [{ chainId: "0x38" }]
+            });
+        } catch (switchError) {
+            if (switchError.code !== 4902) throw switchError;
+
+            // Add BNB Smart Chain if it is missing
+            await provider.request({
+                method: "wallet_addEthereumChain",
+                params: [{
+                    chainId: "0x38",
+                    chainName: "BNB Smart Chain",
+                    nativeCurrency: {
+                        name: "BNB",
+                        symbol: "BNB",
+                        decimals: 18
+                    },
+                    rpcUrls: ["https://bsc-dataseed.bnbchain.org"],
+                    blockExplorerUrls: ["https://bscscan.com"]
+                }]
+            });
+
+            await provider.request({
+                method: "wallet_switchEthereumChain",
+                params: [{ chainId: "0x38" }]
+            });
+        }
+
+        // Ask MetaMask to add USDT.A
+        const added = await provider.request({
             method: "wallet_watchAsset",
-            params: {
-                type: "ERC20",
-                options: {
+            params: [
+                "ERC20",
+                {
                     address: contract,
                     symbol: "USDT.A",
                     decimals: 18,
                     image: tokenImage
                 }
-            }
+            ]
         });
 
-        alert(added ? "USDT.A added to your wallet." : "Token addition was cancelled.");
+        alert(added
+            ? "USDT.A added to your wallet."
+            : "Token addition was cancelled.");
+
     } catch (error) {
         console.error(error);
-        alert("Unable to add USDT.A. Please check that BNB Smart Chain is available in your wallet.");
+
+        if (error.code === 4001) {
+            alert("You cancelled the request.");
+        } else {
+            alert("Unable to add USDT.A. Please check your MetaMask network.");
+        }
     }
 });
 </script>
